@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数字充值统计器</title>
+<link rel="manifest" href="manifest.json">
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js')
+      .then(() => console.log('Service Worker registered'))
+      .catch(err => console.log('SW registration failed:', err));
+  });
+}
+</script>
+
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        success: '#10B981',
+                        warning: '#F59E0B',
+                        error: '#EF4444',
+                        info: '#6366F1',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .grid-cols-7 {
+                grid-template-columns: repeat(7, minmax(0, 1fr));
+            }
+            .transition-all-300 {
+                transition: all 0.3s ease;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-xl shadow-md p-6 mb-6">
+            <h1 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-center text-gray-800 mb-6">数字充值统计器</h1>
+            
+            <!-- 批量输入区域 -->
+            <div class="mb-6">
+                <label for="batch-input" class="block text-sm font-medium text-gray-700 mb-2">批量输入</label>
+                <textarea id="batch-input" rows="6" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all-300"></textarea>
+                <button id="parse-btn" class="mt-3 bg-primary hover:bg-primary/90 text-white font-medium py-2 px-6 rounded-lg transition-all-300 flex items-center">
+                    <i class="fas fa-magic mr-2"></i> 解析输入
+                </button>
+            </div>
+            
+            <!-- 快捷分组选择 -->
+            <div class="mb-6">
+                <h2 class="text-lg font-semibold text-gray-700 mb-3">生肖选择</h2>
+                <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-12 gap-2">
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="鼠">鼠</button>
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="牛">牛</button>
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="虎">虎</button>
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="兔">兔</button>
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="龙">龙</button>
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="蛇">蛇</button>
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="马">马</button>
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="羊">羊</button>
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="猴">猴</button>
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="鸡">鸡</button>
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="狗">狗</button>
+                    <button class="zodiac-btn px-3 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-zodiac="猪">猪</button>
+                </div>
+            </div>
+            
+            <div class="mb-6">
+                <h2 class="text-lg font-semibold text-gray-700 mb-3">单双大小选择</h2>
+                <div class="flex flex-wrap gap-2">
+                    <button class="category-btn px-4 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-category="单">单</button>
+                    <button class="category-btn px-4 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-category="双">双</button>
+                    <button class="category-btn px-4 py-1.5 bg-gray-100 hover:bg-primary/10 text-gray-800 rounded transition-all-300" data-category="大">大</button>
+                </div>
+            </div>
+            
+            <!-- 操作按钮 -->
+            <div class="flex flex-wrap gap-3 mb-6">
+                <button id="clear-btn" class="flex-1 sm:flex-none px-6 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium rounded-lg transition-all-300 flex items-center justify-center">
+                    <i class="fas fa-trash-alt mr-2"></i> 清空数据
+                </button>
+                <button id="export-btn" class="flex-1 sm:flex-none px-6 py-2 bg-secondary hover:bg-secondary/90 text-white font-medium rounded-lg transition-all-300 flex items-center justify-center">
+                    <i class="fas fa-download mr-2"></i> 导出数据
+                </button>
+                <button id="import-btn" class="flex-1 sm:flex-none px-6 py-2 bg-info hover:bg-info/90 text-white font-medium rounded-lg transition-all-300 flex items-center justify-center">
+                    <i class="fas fa-upload mr-2"></i> 导入数据
+                </button>
+                <input type="file" id="file-input" class="hidden" accept=".json">
+            </div>
+            
+            <!-- 统计信息 -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div class="bg-blue-50 rounded-lg p-4 border border-blue-100">
+                    <div class="text-sm text-blue-700">已选数字</div>
+                    <div id="selected-count" class="text-2xl font-bold text-blue-900">0</div>
+                </div>
+                <div class="bg-green-50 rounded-lg p-4 border border-green-100">
+                    <div class="text-sm text-green-700">总充值数量</div>
+                    <div id="total-amount" class="text-2xl font-bold text-green-900">0</div>
+                </div>
+                <div class="bg-purple-50 rounded-lg p-4 border border-purple-100">
+                    <div class="text-sm text-purple-700">平均充值</div>
+                    <div id="average-amount" class="text-2xl font-bold text-purple-900">0</div>
+                </div>
+            </div>
+            
+            <!-- 生肖统计 -->
+            <div class="mb-6">
+                <h2 class="text-lg font-semibold text-gray-700 mb-3">生肖统计</h2>
+                <div id="zodiac-stats" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
+                    <!-- 生肖统计将在这里动态生成 -->
+                </div>
+            </div>
+            
+            <!-- 数据表格 -->
+            <div>
+                <h2 class="text-lg font-semibold text-gray-700 mb-3">数字充值情况</h2>
+                <div class="overflow-x-auto">
+                    <div id="number-grid" class="grid grid-cols-7 gap-2">
+                        <!-- 数字格子将在这里动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 提示框 -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-gray-800 text-white px-4 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center">
+        <i id="toast-icon" class="mr-2"></i>
+        <span id="toast-message"></span>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化数据
+            let numberData = {};
+            for (let i = 1; i <= 49; i++) {
+                const numStr = String(i).padStart(2, '0');
+                numberData[numStr] = 0;
+            }
+            
+            // 生肖映射关系
+            const zodiacMap = {
+                '鼠': ['06', '18', '30', '42'],
+                '牛': ['05', '17', '29', '41'],
+                '虎': ['04', '16', '28', '40'],
+                '兔': ['03', '15', '27', '39'],
+                '龙': ['02', '14', '26', '38'],
+                '蛇': ['01', '13', '25', '37', '49'],
+                '马': ['12', '24', '36', '48'],
+                '羊': ['11', '23', '35', '47'],
+                '猴': ['10', '22', '34', '46'],
+                '鸡': ['09', '21', '33', '45'],
+                '狗': ['08', '20', '32', '44'],
+                '猪': ['07', '19', '31', '43']
+            };
+            
+            // 单双大小映射
+            const categoryMap = {
+                '单': ['01', '03', '05', '07', '09', '11', '13', '15', '17', '19', '21', '23', '25', '27', '29', '31', '33', '35', '37', '39', '41', '43', '45', '47', '49'],
+                '双': ['02', '04', '06', '08', '10', '12', '14', '16', '18', '20', '22', '24', '26', '28', '30', '32', '34', '36', '38', '40', '42', '44', '46', '48'],
+                '大': ['25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49']
+            };
+            
+            // DOM元素
+            const numberGrid = document.getElementById('number-grid');
+            const selectedCountEl = document.getElementById('selected-count');
+            const totalAmountEl = document.getElementById('total-amount');
+            const averageAmountEl = document.getElementById('average-amount');
+            const zodiacStatsEl = document.getElementById('zodiac-stats');
+            const parseBtn = document.getElementById('parse-btn');
+            const clearBtn = document.getElementById('clear-btn');
+            const exportBtn = document.getElementById('export-btn');
+            const importBtn = document.getElementById('import-btn');
+            const fileInput = document.getElementById('file-input');
+            const batchInput = document.getElementById('batch-input');
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+            const zodiacBtns = document.querySelectorAll('.zodiac-btn');
+            const categoryBtns = document.querySelectorAll('.category-btn');
+            
+            // 获取数字对应的生肖
+            function getNumberZodiac(number) {
+                for (const [zodiac, numbers] of Object.entries(zodiacMap)) {
+                    if (numbers.includes(number)) {
+                        return zodiac;
+                    }
+                }
+                return '';
+            }
+            
+            // 创建数字格子
+            function createNumberGrid() {
+                numberGrid.innerHTML = '';
+                
+                for (let i = 1; i <= 49; i++) {
+                    const numStr = String(i).padStart(2, '0');
+                    const amount = numberData[numStr];
+                    const zodiac = getNumberZodiac(numStr);
+                    
+                    const cell = document.createElement('div');
+                    cell.className = `aspect-square flex flex-col items-center justify-center rounded-lg border ${amount > 0 ? 'bg-primary/10 border-primary/30' : 'bg-white border-gray-200'} hover:shadow-md transition-all-300 cursor-pointer`;
+                    cell.innerHTML = `
+                        <span class="text-xs text-gray-500 mb-1">${zodiac}</span>
+                        <span class="text-lg font-bold text-gray-800">${numStr}</span>
+                        ${amount > 0 ? `<span class="mt-1 text-sm text-primary font-medium">${amount}</span>` : ''}
+                    `;
+                    
+                    // 添加点击事件 - 输入金额
+                    cell.addEventListener('click', () => {
+                        const newAmount = prompt(`请输入数字 ${numStr} 的充值数量（当前：${amount}）：`);
+                        if (newAmount !== null) {
+                            const amountNum = parseInt(newAmount) || 0;
+                            numberData[numStr] = amountNum;
+                            updateUI();
+                            showToast(`已设置数字 ${numStr} 的充值数量为 ${amountNum}`, 'success');
+                        }
+                    });
+                    
+                    // 添加双击事件 - 删除金额
+                    cell.addEventListener('dblclick', () => {
+                        if (amount > 0) {
+                            if (confirm(`确定要将数字 ${numStr} 的充值数量重置为 0 吗？`)) {
+                                numberData[numStr] = 0;
+                                updateUI();
+                                showToast(`已重置数字 ${numStr} 的充值数量`, 'success');
+                            }
+                        }
+                    });
+                    
+                    numberGrid.appendChild(cell);
+                }
+            }
+            
+            // 更新统计信息
+            function updateStats() {
+                const selectedNumbers = Object.values(numberData).filter(amount => amount > 0).length;
+                const totalAmount = Object.values(numberData).reduce((sum, amount) => sum + amount, 0);
+                const averageAmount = selectedNumbers > 0 ? Math.round(totalAmount / selectedNumbers * 100) / 100 : 0;
+                
+                selectedCountEl.textContent = selectedNumbers;
+                totalAmountEl.textContent = totalAmount;
+                averageAmountEl.textContent = averageAmount;
+            }
+            
+            // 更新生肖统计
+            function updateZodiacStats() {
+                zodiacStatsEl.innerHTML = '';
+                
+                Object.entries(zodiacMap).forEach(([zodiac, numbers]) => {
+                    const totalAmount = numbers.reduce((sum, num) => sum + numberData[num], 0);
+                    if (totalAmount > 0) {
+                        const statBox = document.createElement('div');
+                        statBox.className = 'bg-gray-50 rounded-lg p-3 border border-gray-100 flex justify-between items-center';
+                        statBox.innerHTML = `
+                            <span class="font-medium text-gray-700">${zodiac}</span>
+                            <span class="font-bold text-primary">${totalAmount}</span>
+                        `;
+                        zodiacStatsEl.appendChild(statBox);
+                    }
+                });
+            }
+            
+            // 显示提示框
+            function showToast(message, type = 'success') {
+                toastMessage.textContent = message;
+                
+                // 设置图标
+                if (type === 'success') {
+                    toastIcon.className = 'fa fa-check-circle text-success mr-2';
+                    toast.classList.add('bg-gray-800');
+                    toast.classList.remove('bg-error', 'bg-warning', 'bg-info');
+                } else if (type === 'error') {
+                    toastIcon.className = 'fa fa-times-circle text-danger mr-2';
+                    toast.classList.add('bg-danger');
+                    toast.classList.remove('bg-gray-800', 'bg-warning', 'bg-info');
+                } else if (type === 'warning') {
+                    toastIcon.className = 'fa fa-exclamation-triangle text-warning mr-2';
+                    toast.classList.add('bg-warning');
+                    toast.classList.remove('bg-gray-800', 'bg-danger', 'bg-info');
+                } else if (type === 'info') {
+                    toastIcon.className = 'fa fa-info-circle text-info mr-2';
+                    toast.classList.add('bg-info');
+                    toast.classList.remove('bg-gray-800', 'bg-danger', 'bg-warning');
+                }
+                
+                // 显示提示框
+                toast.classList.remove('translate-y-20', 'opacity-0');
+                
+                // 3秒后隐藏
+                setTimeout(() => {
+                    toast.classList.add('translate-y-20', 'opacity-0');
+                }, 3000);
+            }
+            
+            // 解析批量输入
+            function parseBatchInput(input) {
+                const lines = input.split('\n').filter(line => line.trim());
+                let updated = false;
+                
+                lines.forEach(line => {
+                    // 处理备字格式，如：04.05.06.07.08.09.10.11.12.13.14.15.16.17.18.26.27.28.29.30.31.32.33.34.35.36.37.38.39.40备60
+                    const prepareMatch = line.match(/(.+)备(\d+)/);
+                    if (prepareMatch) {
+                        const numbersPart = prepareMatch[1];
+                        const amount = parseInt(prepareMatch[2]) || 0;
+                        
+                        // 分割数字（支持点号分隔）
+                        const numbers = numbersPart.split('.');
+                        numbers.forEach(num => {
+                            const numStr = String(num).padStart(2, '0');
+                            if (numberData.hasOwnProperty(numStr)) {
+                                numberData[numStr] = amount;
+                                updated = true;
+                            }
+                        });
+                        return;
+                    }
+                    
+                    // 处理点号分隔数字+各X格式，如：05.06.22.33.45各50
+                    const dotSeparatedNumbersWithAmount = line.match(/(\d{1,2}(?:\.\d{1,2})+)各(\d+)/);
+                    if (dotSeparatedNumbersWithAmount) {
+                        const numbersStr = dotSeparatedNumbersWithAmount[1];
+                        const amount = parseInt(dotSeparatedNumbersWithAmount[2]) || 0;
+                        const numbers = numbersStr.split('.');
+                        
+                        numbers.forEach(num => {
+                            const numStr = String(num).padStart(2, '0');
+                            if (numberData.hasOwnProperty(numStr)) {
+                                numberData[numStr] = amount;
+                                updated = true;
+                            }
+                        });
+                        return;
+                    }
+                    
+                    // 处理点号分隔的数字列表，如：05.07.08
+                    const dotSeparatedNumbers = line.match(/(\d{1,2}\.\d{1,2}(?:\.\d{1,2})*)/);
+                    if (dotSeparatedNumbers) {
+                        const numbersStr = dotSeparatedNumbers[1];
+                        const numbers = numbersStr.split('.');
+                        const defaultAmount = 1; // 默认金额为1
+                        
+                        numbers.forEach(num => {
+                            const numStr = String(num).padStart(2, '0');
+                            if (numberData.hasOwnProperty(numStr)) {
+                                numberData[numStr] = defaultAmount;
+                                updated = true;
+                            }
+                        });
+                    }
+                    
+                    // 处理带空格的生肖+数字格式，如：猪 100
+                    const zodiacSpaceNumberMatch = line.match(/([\u4e00-\u9fa5]+)\s+(\d+)/);
+                    if (zodiacSpaceNumberMatch) {
+                        const zodiac = zodiacSpaceNumberMatch[1];
+                        const totalAmount = parseInt(zodiacSpaceNumberMatch[2]) || 0;
+                        if (zodiacMap[zodiac]) {
+                            const numbers = zodiacMap[zodiac];
+                            const perNumberAmount = Math.floor(totalAmount / numbers.length);
+                            numbers.forEach(num => {
+                                numberData[num] = perNumberAmount;
+                                updated = true;
+                            });
+                        }
+                        return;
+                    }
+                    
+                    // 处理数字列表+各字X格式，如：10 11 13各字200 或 10 11 13 14 15 16 17 18 19 20 21 22 23各字200
+                    const numberListEachMatch = line.match(/(.+)[各个字](\d+)/);
+                    if (numberListEachMatch) {
+                        const numbersPart = numberListEachMatch[1];
+                        const amount = parseInt(numberListEachMatch[2]) || 0;
+                        
+                        // 分割数字（支持空格、逗号等分隔符）
+                        const numberMatches = numbersPart.match(/\d{1,2}/g) || [];
+                        numberMatches.forEach(num => {
+                            const numStr = String(num).padStart(2, '0');
+                            if (numberData.hasOwnProperty(numStr)) {
+                                numberData[numStr] = amount;
+                                updated = true;
+                            }
+                        });
+                        return;
+                    }
+                    
+                    // 处理生肖+数字格式，如：猪100，龙100（总金额平均分配给生肖的所有数字）
+                    const zodiacNumberMatch = line.match(/([\u4e00-\u9fa5]+)(\d+)/);
+                    if (zodiacNumberMatch) {
+                        const zodiac = zodiacNumberMatch[1];
+                        const totalAmount = parseInt(zodiacNumberMatch[2]) || 0;
+                        if (zodiacMap[zodiac]) {
+                            const numbers = zodiacMap[zodiac];
+                            const perNumberAmount = Math.floor(totalAmount / numbers.length);
+                            numbers.forEach(num => {
+                                numberData[num] = perNumberAmount;
+                                updated = true;
+                            });
+                        }
+                        return;
+                    }
+                    
+                    // 处理数字买X格式，如：43买5
+                    const numberBuyMatch = line.match(/(\d{1,2})买(\d+)/);
+                    if (numberBuyMatch) {
+                        const numStr = String(numberBuyMatch[1]).padStart(2, '0');
+                        const amount = parseInt(numberBuyMatch[2]) || 0;
+                        if (numberData.hasOwnProperty(numStr)) {
+                            numberData[numStr] = amount;
+                            updated = true;
+                            return;
+                        }
+                    }
+                    
+                    // 处理生肖各格式，如：猪各50（每个数字买50）
+                    const zodiacEachMatch = line.match(/([\u4e00-\u9fa5]+)各(\d+)/);
+                    if (zodiacEachMatch) {
+                        const zodiac = zodiacEachMatch[1];
+                        const amount = parseInt(zodiacEachMatch[2]) || 0;
+                        if (zodiacMap[zodiac]) {
+                            zodiacMap[zodiac].forEach(num => {
+                                numberData[num] = amount;
+                            });
+                            updated = true;
+                            return;
+                        }
+                    }
+                    
+                    // 处理生肖包格式，如：猪包10（每个数字买10）
+                    const zodiacMatch = line.match(/(\d{2}|[\u4e00-\u9fa5]+)包(\d+)/);
+                    if (zodiacMatch) {
+                        const zodiac = zodiacMatch[1];
+                        const totalAmount = parseInt(zodiacMatch[2]) || 0;
+                        if (zodiacMap[zodiac]) {
+                            const numbers = zodiacMap[zodiac];
+                            const perNumberAmount = Math.floor(totalAmount / numbers.length);
+                            numbers.forEach(num => {
+                                numberData[num] = perNumberAmount;
+                                updated = true;
+                            });
+                            return;
+                        }
+                    }
+                    
+                    // 处理生肖买格式，如：猪买10
+                    const zodiacBuyMatch = line.match(/(\d{2}|[\u4e00-\u9fa5]+)买(\d+)/);
+                    if (zodiacBuyMatch) {
+                        const zodiac = zodiacBuyMatch[1];
+                        const amount = parseInt(zodiacBuyMatch[2]) || 0;
+                        if (zodiacMap[zodiac]) {
+                            zodiacMap[zodiac].forEach(num => {
+                                numberData[num] = amount;
+                            });
+                            updated = true;
+                            return;
+                        }
+                    }
+                    
+                    // 处理各格式，如：05，07，08各30
+                    const eachMatch = line.match(/(.+)各(\d+)/);
+                    if (eachMatch) {
+                        const numbersPart = eachMatch[1];
+                        const amount = parseInt(eachMatch[2]) || 0;
+                        
+                        // 分割数字（支持逗号、点、空格等分隔符）
+                        const numberMatches = numbersPart.match(/\d{1,2}/g) || [];
+                        numberMatches.forEach(num => {
+                            const numStr = String(num).padStart(2, '0');
+                            if (numberData.hasOwnProperty(numStr)) {
+                                numberData[numStr] = amount;
+                                updated = true;
+                            }
+                        });
+                        return;
+                    }
+                    
+                    // 处理单独格式，如：19,45各30
+                    const singleMatch = line.match(/(.+)各(\d+)/);
+                    if (singleMatch) {
+                        const numbersPart = singleMatch[1];
+                        const amount = parseInt(singleMatch[2]) || 0;
+                        
+                        // 分割数字（支持逗号、空格等分隔符）
+                        const numberMatches = numbersPart.match(/\d{1,2}/g) || [];
+                        numberMatches.forEach(num => {
+                            const numStr = String(num).padStart(2, '0');
+                            if (numberData.hasOwnProperty(numStr)) {
+                                numberData[numStr] = amount;
+                                updated = true;
+                            }
+                        });
+                    }
+                });
+                
+                return updated;
+            }
+            
+            // 应用分组选择
+            function applyGroupSelection(groupType, groupName) {
+                const amount = prompt(`请输入${groupName}类数字的充值数量：`);
+                if (amount !== null) {
+                    const amountNum = parseInt(amount) || 0;
+                    let numbers;
+                    
+                    if (groupType === 'zodiac') {
+                        numbers = zodiacMap[groupName] || [];
+                    } else if (groupType === 'category') {
+                        numbers = categoryMap[groupName] || [];
+                    }
+                    
+                    numbers.forEach(num => {
+                        numberData[num] = amountNum;
+                    });
+                    
+                    updateUI();
+                    showToast(`已设置${groupName}类数字的充值数量为 ${amountNum}`, 'success');
+                }
+            }
+            
+            // 导出数据
+            function exportData() {
+                const data = {
+                    numberData: numberData,
+                    exportTime: new Date().toLocaleString('zh-CN')
+                };
+                
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `数字充值统计_${new Date().toISOString().split('T')[0]}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                showToast('数据导出成功', 'success');
+            }
+            
+            // 导入数据
+            function importData(file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        if (data.numberData) {
+                            // 合并数据，保持未包含的数字为0
+                            Object.entries(data.numberData).forEach(([num, amount]) => {
+                                if (numberData.hasOwnProperty(num)) {
+                                    numberData[num] = amount;
+                                }
+                            });
+                            updateUI();
+                            showToast('数据导入成功', 'success');
+                        } else {
+                            showToast('无效的数据文件', 'error');
+                        }
+                    } catch (error) {
+                        showToast('数据解析失败', 'error');
+                    }
+                };
+                reader.readAsText(file);
+            }
+            
+            // 更新UI
+            function updateUI() {
+                createNumberGrid();
+                updateStats();
+                updateZodiacStats();
+            }
+            
+            // 清空数据
+            function clearData() {
+                if (confirm('确定要清空所有数据吗？')) {
+                    for (let i = 1; i <= 49; i++) {
+                        const numStr = String(i).padStart(2, '0');
+                        numberData[numStr] = 0;
+                    }
+                    updateUI();
+                    showToast('所有数据已清空', 'success');
+                }
+            }
+            
+            // 事件监听器
+            parseBtn.addEventListener('click', () => {
+                const input = batchInput.value.trim();
+                if (input) {
+                    const updated = parseBatchInput(input);
+                    if (updated) {
+                        updateUI();
+                        showToast('批量输入解析成功', 'success');
+                    } else {
+                        showToast('未识别到有效格式，请检查输入', 'warning');
+                    }
+                } else {
+                    showToast('请输入内容', 'warning');
+                }
+            });
+            
+            clearBtn.addEventListener('click', clearData);
+            
+            exportBtn.addEventListener('click', exportData);
+            
+            importBtn.addEventListener('click', () => {
+                fileInput.click();
+            });
+            
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    importData(e.target.files[0]);
+                    e.target.value = ''; // 重置文件输入
+                }
+            });
+            
+            // 生肖按钮点击事件
+            zodiacBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const zodiac = btn.dataset.zodiac;
+                    applyGroupSelection('zodiac', zodiac);
+                });
+            });
+            
+            // 分类按钮点击事件
+            categoryBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const category = btn.dataset.category;
+                    applyGroupSelection('category', category);
+                });
+            });
+            
+            // 初始化UI
+            updateUI();
+            
+            // 从URL参数导入数据
+            const urlParams = new URLSearchParams(window.location.search);
+            const dataParam = urlParams.get('data');
+            if (dataParam) {
+                try {
+                    const decodedData = decodeURIComponent(dataParam);
+                    const data = JSON.parse(decodedData);
+                    if (data.numberData) {
+                        Object.entries(data.numberData).forEach(([num, amount]) => {
+                            if (numberData.hasOwnProperty(num)) {
+                                numberData[num] = amount;
+                            }
+                        });
+                        updateUI();
+                        showToast('数据导入成功', 'success');
+                    }
+                } catch (error) {
+                    console.error('Failed to parse URL data:', error);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
